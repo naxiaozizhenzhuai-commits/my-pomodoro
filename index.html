@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ef4444">
+    <title>极简番茄钟 PWA - v1.5</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', 'Microsoft YaHei', sans-serif;
+            transition: background-color 0.5s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .timer-circle {
+            transition: stroke-dashoffset 0.3s linear;
+        }
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(2px, -2px); }
+            50% { transform: translate(-2px, 2px); }
+            75% { transform: translate(2px, 2px); }
+        }
+        .ringing-active {
+            animation: shake 0.2s infinite;
+        }
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body class="bg-red-50 min-h-screen flex items-center justify-center p-4">
+    <div id="应用容器" class="max-w-md w-full bg-white rounded-3xl shadow-2xl p-8 space-y-6 relative overflow-hidden">
+        
+        <!-- 声音与状态按钮 -->
+        <div class="absolute top-6 right-8 flex items-center space-x-2">
+            <button id="声音切换" class="text-gray-400 hover:text-gray-600 transition p-2 bg-gray-50 rounded-full" title="切换声音">
+                <svg id="声音开启图标" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+                <svg id="声音关闭图标" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- 头部状态 -->
+        <div class="text-center">
+            <h1 id="状态文本" class="text-2xl font-bold text-red-600">专注时间</h1>
+            <p id="状态描述" class="text-gray-500 text-sm mt-1">保持专注，高效工作</p>
+        </div>
+
+        <!-- 计时器可视化 -->
+        <div id="计时器外环" class="relative flex items-center justify-center">
+            <svg class="w-64 h-64 transform -rotate-90">
+                <circle cx="128" cy="128" r="120" stroke="currentColor" stroke-width="8" fill="transparent" class="text-gray-100" />
+                <circle id="进度条" cx="128" cy="128" r="120" stroke="currentColor" stroke-width="8" fill="transparent" 
+                    stroke-dasharray="753.98" stroke-dashoffset="0"
+                    class="text-red-500 timer-circle" />
+            </svg>
+            <div class="absolute text-6xl font-bold text-gray-800 tracking-tighter" id="倒计时显示">
+                25:00
+            </div>
+            
+            <!-- 停止音乐浮层按钮 -->
+            <div id="停止闹铃容器" class="absolute inset-0 flex items-center justify-center bg-white bg-opacity-80 rounded-full hidden fade-in z-10">
+                <button id="停止音乐按钮" class="bg-red-600 text-white px-6 py-3 rounded-full font-bold shadow-xl hover:bg-red-700 transition transform hover:scale-105">
+                    停止音乐
+                </button>
+            </div>
+        </div>
+
+        <!-- 控制按钮 -->
+        <div class="flex justify-center items-center space-x-4">
+            <button id="重置按钮" title="重置" class="p-3 rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+            </button>
+            <button id="开始按钮" class="px-10 py-4 rounded-2xl bg-red-500 text-white font-bold text-xl shadow-lg hover:bg-red-600 transform hover:scale-105 transition-all">
+                开始
+            </button>
+            <button id="跳过按钮" title="跳过" class="p-3 rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- 设置区域 -->
+        <div class="bg-gray-50 rounded-2xl p-4 space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+                <div class="flex flex-col items-center">
+                    <label class="text-xs font-bold text-gray-400 mb-1">专注 (分钟)</label>
+                    <input type="number" id="工作时长输入" value="25" min="1" max="120" 
+                        class="w-full text-center bg-white border border-gray-200 rounded-lg py-1 font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-400">
+                </div>
+                <div class="flex flex-col items-center">
+                    <label class="text-xs font-bold text-gray-400 mb-1">休息 (分钟)</label>
+                    <input type="number" id="休息时长输入" value="5" min="1" max="60" 
+                        class="w-full text-center bg-white border border-gray-200 rounded-lg py-1 font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-green-400">
+                </div>
+            </div>
+            
+            <!-- 离线音乐设置 -->
+            <div class="space-y-2 border-t pt-3">
+                <p class="text-[10px] text-center text-gray-400 mb-2">上传本地音乐以支持离线播放</p>
+                <div class="flex flex-col">
+                    <label class="text-[10px] font-bold text-gray-400 uppercase mb-1">专注结束铃声</label>
+                    <input type="file" id="专注铃声上传" accept="audio/*" class="text-xs text-gray-500 file:mr-2 file:py-1 file:px-2 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-red-50 file:text-red-700">
+                </div>
+                <div class="flex flex-col">
+                    <label class="text-[10px] font-bold text-gray-400 uppercase mb-1">休息结束铃声</label>
+                    <input type="file" id="休息铃声上传" accept="audio/*" class="text-xs text-gray-500 file:mr-2 file:py-1 file:px-2 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-green-50 file:text-green-700">
+                </div>
+            </div>
+        </div>
+
+        <!-- 任务清单 -->
+        <div class="border-t pt-4">
+            <div class="flex space-x-2">
+                <input type="text" id="任务输入" placeholder="现在的目标是..." class="flex-1 px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-red-400 text-sm">
+                <button id="添加任务按钮" class="px-4 py-2 bg-gray-800 text-white rounded-xl hover:bg-black transition text-sm">确认</button>
+            </div>
+            <ul id="任务列表" class="mt-4 space-y-2 max-h-32 overflow-y-auto"></ul>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * PWA 离线支持脚本
+         * 动态创建一个 Service Worker 并注册，以便离线访问
+         */
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                const swCode = `
+                    const CACHE_NAME = 'pomodoro-v1.5';
+                    self.addEventListener('install', (e) => {
+                        e.waitUntil(caches.open(CACHE_NAME).then(c => c.add(self.location.pathname)));
+                    });
+                    self.addEventListener('fetch', (e) => {
+                        e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+                    });
+                `;
+                const blob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(blob);
+                navigator.serviceWorker.register(swUrl).catch(err => console.log('PWA Error:', err));
+            });
+        }
+
+        // --- 应用逻辑 ---
+        let 配置 = {
+            专注时长: 25 * 60,
+            休息时长: 5 * 60,
+            圆周长: 2 * Math.PI * 120,
+            本地专注音乐链接: null,
+            本地休息音乐链接: null,
+            默认专注音乐: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+            默认休息音乐: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3'
+        };
+
+        let 状态 = {
+            剩余时间: 配置.专注时长,
+            计时器ID: null,
+            是否为工作模式: true,
+            音效开启: true,
+            当前音频对象: null,
+            音频停止定时器: null
+        };
+
+        const 元素 = {
+            倒计时显示: document.getElementById('倒计时显示'),
+            进度条: document.getElementById('进度条'),
+            开始按钮: document.getElementById('开始按钮'),
+            重置按钮: document.getElementById('重置按钮'),
+            跳过按钮: document.getElementById('跳过按钮'),
+            状态文本: document.getElementById('状态文本'),
+            状态描述: document.getElementById('状态描述'),
+            工作时长输入: document.getElementById('工作时长输入'),
+            休息时长输入: document.getElementById('休息时长输入'),
+            专注铃声上传: document.getElementById('专注铃声上传'),
+            休息铃声上传: document.getElementById('休息铃声上传'),
+            任务输入: document.getElementById('任务输入'),
+            添加任务按钮: document.getElementById('添加任务按钮'),
+            任务列表: document.getElementById('任务列表'),
+            声音切换: document.getElementById('声音切换'),
+            声音开启图标: document.getElementById('声音开启图标'),
+            声音关闭图标: document.getElementById('声音关闭图标'),
+            计时器外环: document.getElementById('计时器外环'),
+            停止闹铃容器: document.getElementById('停止闹铃容器'),
+            停止音乐按钮: document.getElementById('停止音乐按钮')
+        };
+
+        function 播放音乐() {
+            if (!状态.音效开启) return;
+            停止音乐();
+            
+            let 音乐路径 = 状态.是否为工作模式 ? 
+                (配置.本地专注音乐链接 || 配置.默认专注音乐) : 
+                (配置.本地休息音乐链接 || 配置.默认休息音乐);
+            
+            状态.当前音频对象 = new Audio(音乐路径);
+            状态.当前音频对象.loop = true;
+            状态.当前音频对象.play().catch(() => {
+                console.log("需要用户点击才能播放音频");
+            });
+
+            元素.停止闹铃容器.classList.remove('hidden');
+            元素.计时器外环.classList.add('ringing-active');
+            状态.音频停止定时器 = setTimeout(停止音乐, 60000);
+        }
+
+        function 停止音乐() {
+            if (状态.当前音频对象) {
+                状态.当前音频对象.pause();
+                状态.当前音频对象 = null;
+            }
+            if (状态.音频停止定时器) clearTimeout(状态.音频停止定时器);
+            元素.停止闹铃容器.classList.add('hidden');
+            元素.计时器外环.classList.remove('ringing-active');
+        }
+
+        // 监听本地文件加载
+        元素.专注铃声上传.onchange = (e) => {
+            if (e.target.files[0]) 配置.本地专注音乐链接 = URL.createObjectURL(e.target.files[0]);
+        };
+        元素.休息铃声上传.onchange = (e) => {
+            if (e.target.files[0]) 配置.本地休息音乐链接 = URL.createObjectURL(e.target.files[0]);
+        };
+
+        function 更新显示() {
+            const 分钟 = Math.floor(状态.剩余时间 / 60);
+            const 秒 = 状态.剩余时间 % 60;
+            const 文本 = `${分钟.toString().padStart(2, '0')}:${秒.toString().padStart(2, '0')}`;
+            元素.倒计时显示.textContent = 文本;
+            
+            const 总时长 = 状态.是否为工作模式 ? 配置.专注时长 : 配置.休息时长;
+            元素.进度条.style.strokeDashoffset = 配置.圆周长 - (状态.剩余时间 / 总时长) * 配置.圆周长;
+            document.title = `${文本} - ${状态.是否为工作模式 ? '专注中' : '休息中'}`;
+        }
+
+        function 切换模式(至工作模式) {
+            clearInterval(状态.计时器ID);
+            状态.计时器ID = null;
+            停止音乐();
+            状态.是否为工作模式 = 至工作模式;
+            状态.剩余时间 = 状态.是否为工作模式 ? 配置.专注时长 : 配置.休息时长;
+            
+            if (状态.是否为工作模式) {
+                document.body.className = 'bg-red-50 min-h-screen flex items-center justify-center p-4';
+                元素.进度条.className = 'text-red-500 timer-circle';
+                元素.状态文本.textContent = '专注时间';
+                元素.状态描述.textContent = '保持专注，高效工作';
+                元素.状态文本.className = 'text-2xl font-bold text-red-600';
+                元素.开始按钮.className = 'px-10 py-4 rounded-2xl bg-red-500 text-white font-bold text-xl shadow-lg hover:bg-red-700 transition-all';
+            } else {
+                document.body.className = 'bg-green-50 min-h-screen flex items-center justify-center p-4';
+                元素.进度条.className = 'text-green-500 timer-circle';
+                元素.状态文本.textContent = '休息时间';
+                元素.状态描述.textContent = '深呼吸，完全放松';
+                元素.状态文本.className = 'text-2xl font-bold text-green-600';
+                元素.开始按钮.className = 'px-10 py-4 rounded-2xl bg-green-500 text-white font-bold text-xl shadow-lg hover:bg-green-700 transition-all';
+            }
+            元素.开始按钮.textContent = '开始';
+            更新显示();
+        }
+
+        元素.开始按钮.onclick = () => {
+            if (状态.计时器ID) {
+                clearInterval(状态.计时器ID);
+                状态.计时器ID = null;
+                元素.开始按钮.textContent = '继续';
+            } else {
+                元素.开始按钮.textContent = '暂停';
+                状态.计时器ID = setInterval(() => {
+                    状态.剩余时间--;
+                    更新显示();
+                    if (状态.剩余时间 <= 0) {
+                        clearInterval(状态.计时器ID);
+                        播放音乐();
+                        setTimeout(() => {
+                            if (confirm(状态.是否为工作模式 ? '完成一轮专注，休息吗？' : '休息好了，开始专注吗？')) {
+                                切换模式(!状态.是否为工作模式);
+                            }
+                        }, 200);
+                    }
+                }, 1000);
+            }
+        };
+
+        元素.重置按钮.onclick = () => 切换模式(状态.是否为工作模式);
+        元素.跳过按钮.onclick = () => 切换模式(!状态.是否为工作模式);
+        元素.工作时长输入.onchange = (e) => { 配置.专注时长 = (parseInt(e.target.value) || 1) * 60; if(状态.是否为工作模式) 切换模式(true); };
+        元素.休息时长输入.onchange = (e) => { 配置.休息时长 = (parseInt(e.target.value) || 1) * 60; if(!状态.是否为工作模式) 切换模式(false); };
+        元素.停止音乐按钮.onclick = 停止音乐;
+        元素.声音切换.onclick = () => {
+            状态.音效开启 = !状态.音效开启;
+            if(!状态.音效开启) 停止音乐();
+            元素.声音开启图标.classList.toggle('hidden', !状态.音效开启);
+            元素.声音关闭图标.classList.toggle('hidden', 状态.音效开启);
+        };
+
+        元素.添加任务按钮.onclick = () => {
+            const val = 元素.任务输入.value.trim();
+            if (!val) return;
+            const li = document.createElement('li');
+            li.className = 'flex items-center justify-between p-2 bg-gray-50 rounded-lg border group';
+            li.innerHTML = `<span class="text-sm text-gray-700 cursor-pointer" onclick="this.classList.toggle('line-through');this.classList.toggle('opacity-50')">${val}</span>
+                            <button class="text-xs text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition">删除</button>`;
+            li.querySelector('button').onclick = () => li.remove();
+            元素.任务列表.appendChild(li);
+            元素.任务输入.value = '';
+        };
+
+        更新显示();
+    </script>
+</body>
+</html>
